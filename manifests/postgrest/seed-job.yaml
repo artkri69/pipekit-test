@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgrest-seed
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: postgrest-seed
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASSWORD
+              value: postgrest_app_password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              psql "host=host.k3d.internal port=5432 dbname=postgrest user=postgrest_app" <<'SQL'
+              create table if not exists public.todos (
+                id integer primary key,
+                task text not null,
+                done boolean not null default false
+              );
+
+              truncate table public.todos;
+
+              insert into public.todos (id, task, done) values
+                (1, 'review Pipekit take-home', false),
+                (2, 'deploy PostgREST with Argo CD', true),
+                (3, 'seed data from a Kubernetes Job', true);
+
+              grant usage on schema public to web_anon;
+              grant select on public.todos to web_anon;
+              SQL
